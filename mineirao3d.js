@@ -24,7 +24,7 @@ function build() {
      pela posição de cada face; a cor de cada um é definida aqui. */
   const C = {
     esplanada: 0x1a2f60,
-    grama: 0x2a7140,
+    grama: 0x225f37,
     arquibancada: 0x1f4fb8,
     cobertura: 0xf4f7fc,
     "cobertura-baixo": 0xa9b4c9,
@@ -128,7 +128,7 @@ function build() {
   })();
 
   // campo em escala com o modelo (115 x 78 m), logo acima do piso do miolo
-  const PITCH = 0.0031 * S; // metros -> unidades da cena
+  const PITCH = 0.0029 * S; // metros -> unidades da cena
   const pitch = new THREE.Mesh(
     new THREE.PlaneGeometry(115 * PITCH, 78 * PITCH),
     new THREE.MeshStandardMaterial({ map: tex, roughness: 0.95 })
@@ -173,7 +173,7 @@ function build() {
     renderer.setSize(w, h, false);
     camera.aspect = w / h;
     // aproxima ou afasta para o estádio caber na largura disponível
-    const dist = (camera.aspect < 1 ? 560 : 445) * (w < 520 ? 1.18 : 1);
+    const dist = (camera.aspect < 1 ? 730 : 580) * (w < 520 ? 1.12 : 1);
     camera.position.set(0, dist * 0.93, dist * 0.37);
     camera.lookAt(0, 0, 0);
     camera.updateProjectionMatrix();
