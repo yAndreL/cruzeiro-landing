@@ -1,7 +1,9 @@
 /* Mineirão em 3D, visto de cima.
-   Modelo procedural ilustrativo: gramado, dois anéis de arquibancada,
-   fachada com pilares de concreto e anel de cobertura. */
+   Modelo gerado no Tripo (assets/mineirao.glb), pintado aqui por partes:
+   cobertura, pilares de concreto, arquibancada azul e o gramado no miolo. */
 import * as THREE from "three";
+import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
 
 const host = document.querySelector(".stadium__3d");
 const art = document.querySelector(".stadium__art");
@@ -17,21 +19,22 @@ function webglOk() {
 if (host && webglOk()) build();
 
 function build() {
-  /* ---------- Paleta (cores do projeto) ---------- */
+  /* ---------- Paleta (cores do projeto) ----------
+     O modelo (gerado no Tripo) chega sem textura, dividido em 7 materiais
+     pela posição de cada face; a cor de cada um é definida aqui. */
   const C = {
-    ground: 0x0c2452,
-    plaza: 0x0e2350,
-    concrete: 0xd4dbe8,
-    concreteDark: 0xa9b4c9,
-    seatLow: 0x1f4fb8,
-    seatHigh: 0x2d63d6,
-    roof: 0xf4f7fc,
+    esplanada: 0x1a2f60,
+    grama: 0x225f37,
+    arquibancada: 0x1f4fb8,
+    cobertura: 0xf4f7fc,
+    "cobertura-baixo": 0xa9b4c9,
+    concreto: 0xd4dbe8,
+    fachada: 0x46526e,
     grassA: "#2f7d47",
     grassB: "#2a7140",
-    track: 0x1d5a35,
   };
 
-  const K = 0.78; // achatamento da elipse (o Mineirão é oval)
+  const S = 320; // escala do modelo (1 unidade do GLB = 320 unidades da cena)
 
   /* ---------- Cena ---------- */
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
@@ -59,58 +62,35 @@ function build() {
   const stadium = new THREE.Group();
   scene.add(stadium);
 
-  const mat = (color, extra = {}) =>
-    new THREE.MeshStandardMaterial({ color, roughness: 0.85, metalness: 0, ...extra });
-
-  /* Grupo achatado: tudo que é "de revolução" vira elipse aqui */
-  const oval = new THREE.Group();
-  oval.scale.z = K;
-  stadium.add(oval);
-
-  function lathe(points, material, segments = 160) {
-    const geo = new THREE.LatheGeometry(points.map(([r, y]) => new THREE.Vector2(r, y)), segments);
-    const mesh = new THREE.Mesh(geo, material);
-    mesh.castShadow = true;
-    mesh.receiveShadow = true;
-    material.side = THREE.DoubleSide;
-    oval.add(mesh);
-    return mesh;
-  }
-
-  /* Degraus de arquibancada: perfil em escada */
-  function steps(r0, y0, r1, y1, n) {
-    const pts = [];
-    const dr = (r1 - r0) / n, dy = (y1 - y0) / n;
-    for (let i = 0; i < n; i++) {
-      const r = r0 + dr * i, y = y0 + dy * i;
-      pts.push([r, y], [r, y + dy]);
-    }
-    pts.push([r1, y1]);
-    return pts;
-  }
-
-  /* ---------- Chão e esplanada ---------- */
   // chão invisível que só recebe sombra: o fundo da seção aparece por trás
   const ground = new THREE.Mesh(new THREE.CircleGeometry(260, 96), new THREE.ShadowMaterial({ opacity: 0.45 }));
   ground.rotation.x = -Math.PI / 2;
-  ground.scale.y = K;
+  ground.scale.y = 0.92;
+  ground.position.y = -0.2;
   ground.receiveShadow = true;
   stadium.add(ground);
 
-  const plaza = new THREE.Mesh(new THREE.RingGeometry(130, 168, 128), mat(C.plaza, { transparent: true, opacity: 0.55 }));
-  plaza.rotation.x = -Math.PI / 2;
-  plaza.scale.y = K;
-  plaza.position.y = 0.2;
-  plaza.receiveShadow = true;
-  stadium.add(plaza);
-
-  /* Faixa entre o gramado e a arquibancada */
-  const apron = new THREE.Mesh(new THREE.CircleGeometry(80, 96), mat(C.track));
-  apron.rotation.x = -Math.PI / 2;
-  apron.scale.y = K;
-  apron.position.y = 0.3;
-  apron.receiveShadow = true;
-  stadium.add(apron);
+  /* Arquibancada: faixas de degrau desenhadas no shader pela altura,
+     para não depender de quantas faces o modelo tem */
+  function withSteps(material) {
+    material.onBeforeCompile = (shader) => {
+      shader.vertexShader = shader.vertexShader
+        .replace("#include <common>", "#include <common>\nvarying float vStepY;")
+        .replace("#include <begin_vertex>", "#include <begin_vertex>\nvStepY = position.y;");
+      shader.fragmentShader = shader.fragmentShader
+        .replace("#include <common>", "#include <common>\nvarying float vStepY;")
+        .replace(
+          "#include <color_fragment>",
+          `#include <color_fragment>
+          float row = fract(vStepY * ${(1 / 0.0042).toFixed(3)});
+          float edge = smoothstep(0.0, 0.08, row) * (1.0 - smoothstep(0.86, 1.0, row));
+          diffuseColor.rgb *= mix(0.72, 1.0, edge);
+          float ring = step(0.5, fract(vStepY * ${(1 / 0.03).toFixed(3)}));
+          diffuseColor.rgb *= mix(1.0, 1.12, ring);`
+        );
+    };
+    return material;
+  }
 
   /* ---------- Gramado (textura desenhada em canvas) ---------- */
   const tex = (() => {
@@ -147,53 +127,44 @@ function build() {
     return t;
   })();
 
-  const pitch = new THREE.Mesh(new THREE.PlaneGeometry(115, 78), new THREE.MeshStandardMaterial({ map: tex, roughness: 0.95 }));
-  pitch.rotation.x = -Math.PI / 2;
-  pitch.position.y = 0.5;
-  pitch.receiveShadow = true;
-  stadium.add(pitch);
-
-  /* ---------- Arquibancadas ---------- */
-  // muro baixo em volta do campo
-  lathe([[80, 0], [80, 2.2], [81, 2.2]], mat(C.concrete));
-  // anel inferior
-  lathe(steps(81, 2.2, 104, 15, 14), mat(C.seatLow));
-  // circulação entre os anéis
-  lathe([[104, 15], [108, 15], [108, 19]], mat(C.concreteDark));
-  // anel superior
-  lathe(steps(108, 19, 134, 40, 16), mat(C.seatHigh));
-  // borda e fachada
-  lathe([[134, 40], [137, 40], [137, 0]], mat(C.concrete));
-
-  /* ---------- Cobertura (anel branco) ---------- */
-  lathe(
-    [[118, 47.5], [141, 49], [141, 50.2], [118, 48.4], [118, 47.5]],
-    mat(C.roof, { roughness: 0.55, transparent: true, opacity: 0.93 })
+  // campo em escala com o modelo (115 x 78 m), logo acima do piso do miolo
+  const PITCH = 0.0029 * S; // metros -> unidades da cena
+  const pitch = new THREE.Mesh(
+    new THREE.PlaneGeometry(115 * PITCH, 78 * PITCH),
+    new THREE.MeshStandardMaterial({ map: tex, roughness: 0.95 })
   );
+  pitch.rotation.x = -Math.PI / 2;
+  pitch.position.set(-0.006 * S, 0.0102 * S, 0.007 * S);
+  pitch.receiveShadow = true;
 
-  /* ---------- Pilares de concreto da fachada ---------- */
-  const N = 88;
-  const pillarGeo = new THREE.BoxGeometry(2.4, 52, 6);
-  pillarGeo.translate(0, 26, 0);
-  const pillarMat = mat(C.concrete);
-  const pillars = new THREE.InstancedMesh(pillarGeo, pillarMat, N);
-  pillars.castShadow = true;
-  pillars.receiveShadow = true;
-  const m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler();
-  const pos = new THREE.Vector3(), scl = new THREE.Vector3(1, 1, 1);
-  for (let i = 0; i < N; i++) {
-    const a = (i / N) * Math.PI * 2;
-    const R = 141;
-    pos.set(Math.cos(a) * R, 0, Math.sin(a) * R * K);
-    // normal da elipse para virar o pilar para fora
-    const nx = Math.cos(a) / R, nz = Math.sin(a) / (R * K * K);
-    const ang = Math.atan2(nz, nx);
-    e.set(0, -ang, 0.12); // leve inclinação para fora, como os pórticos do estádio
-    q.setFromEuler(e);
-    m.compose(pos, q, scl);
-    pillars.setMatrixAt(i, m);
-  }
-  stadium.add(pillars);
+  /* ---------- Modelo do Mineirão ---------- */
+  const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
+  loader.load(
+    new URL("assets/mineirao.glb", document.baseURI).href,
+    (gltf) => {
+      const model = gltf.scene;
+      model.scale.setScalar(S);
+      model.traverse((o) => {
+        if (!o.isMesh) return;
+        o.castShadow = true;
+        o.receiveShadow = true;
+        const list = Array.isArray(o.material) ? o.material : [o.material];
+        list.forEach((m) => {
+          const cor = C[m.name];
+          if (cor !== undefined) m.color.setHex(cor);
+          m.roughness = m.name === "cobertura" ? 0.6 : 0.85;
+          m.metalness = 0;
+          m.side = THREE.DoubleSide;
+          if (m.name === "arquibancada") withSteps(m);
+        });
+      });
+      stadium.add(model, pitch);
+      art.classList.add("has-3d");
+      resize();
+    },
+    undefined,
+    () => { /* sem o modelo, a ilustração em SVG continua no lugar */ }
+  );
 
   /* ---------- Câmera e tamanho ---------- */
   function resize() {
@@ -202,7 +173,7 @@ function build() {
     renderer.setSize(w, h, false);
     camera.aspect = w / h;
     // aproxima ou afasta para o estádio caber na largura disponível
-    const dist = (camera.aspect < 1 ? 560 : 445) * (w < 520 ? 1.18 : 1);
+    const dist = camera.aspect < 1 ? 730 : 580;
     camera.position.set(0, dist * 0.93, dist * 0.37);
     camera.lookAt(0, 0, 0);
     camera.updateProjectionMatrix();
@@ -250,6 +221,4 @@ function build() {
   }).observe(host);
 
   new ResizeObserver(resize).observe(host);
-  resize();
-  art.classList.add("has-3d");
 }

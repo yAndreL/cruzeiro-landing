@@ -652,6 +652,7 @@ body[data-surface="light"] .constellation { color: var(--ink); }
   text-transform: uppercase;
   color: rgba(255, 255, 255, .55);
 }
-.stadium__art.has-3d .stadium__3d { display: block; }
+.stadium__art.has-3d .stadium__3d { display: block; animation: stadium-in 300ms var(--ease) both; }
+@keyframes stadium-in { from { opacity: 0; } }
 .stadium__art.has-3d .stadium__hint { display: block; }
 .stadium__art.has-3d .stadium__fallback { display: none; }
