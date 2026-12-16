@@ -171,7 +171,7 @@
     <!-- CAPÍTULO 04 — MINEIRÃO -->
     <section id="mineirao" class="chapter chapter--night stadium" data-name="Mineirão" data-num="04" data-theme="dark">
       <div class="stadium__art">
-        <div class="stadium__3d" role="img" aria-label="Modelo 3D do Mineirão visto de cima: arquibancada oval em dois anéis, pilares de concreto em volta e o gramado no centro."></div>
+        <div class="stadium__3d" role="img" aria-label="Modelo 3D do Mineirão visto de cima: cobertura branca em anel, pilares de concreto em volta, arquibancada azul e o gramado no centro."></div>
         <p class="stadium__hint" aria-hidden="true">Modelo 3D ilustrativo · arraste para girar</p>
         <svg class="stadium__fallback" viewBox="0 0 600 440" aria-hidden="true">
           <!-- anéis da arquibancada -->
@@ -274,7 +274,8 @@
 
   <script src="script.js"></script>
   <script type="importmap">
-    { "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js" } }
+    { "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+                   "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/" } }
   </script>
   <script type="module" src="mineirao3d.js"></script>
 </body>
