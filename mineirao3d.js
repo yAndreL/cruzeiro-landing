@@ -173,7 +173,7 @@ function build() {
     renderer.setSize(w, h, false);
     camera.aspect = w / h;
     // aproxima ou afasta para o estádio caber na largura disponível
-    const dist = (camera.aspect < 1 ? 730 : 580) * (w < 520 ? 1.12 : 1);
+    const dist = camera.aspect < 1 ? 730 : 580;
     camera.position.set(0, dist * 0.93, dist * 0.37);
     camera.lookAt(0, 0, 0);
     camera.updateProjectionMatrix();
